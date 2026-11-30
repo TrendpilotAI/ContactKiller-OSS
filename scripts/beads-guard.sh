@@ -360,7 +360,9 @@ case "$cmd" in
     if [ "$base" = ROOT ]; then
       echo "no base commit: the whole history is dumped in the diff_*.json files" > "$out/net.diff"
     else
-      (cd "$store" && dolt diff "$base" main) > "$out/net.diff" \
+      # JSON format avoids tabular `+2026-MM-DD HH:MM:SS` / `+<int>` cell prefixes
+      # that falsely trip the international phone-number scanner on every update.
+      (cd "$store" && dolt diff -r json "$base" main) > "$out/net.diff" \
         || { echo "dolt diff $base main failed; refusing to continue" >&2; exit 1; }
       [ -s "$out/net.diff" ] || echo "no changes after $base" > "$out/net.diff"
     fi

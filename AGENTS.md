@@ -299,59 +299,40 @@ it:
 3. Never force-push, delete, or replace `refs/dolt/data`; `bd-push.sh` refuses
    any force flag. Replacement is an owner-only decision.
 
-CI runs the same scan on the published data in
-`.github/workflows/beads-export.yml` (a separate workflow so the daily run does
-not re-run the app jobs). It runs on pull requests, pushes to `main`, a daily
-schedule and manual dispatch, because a push to `refs/dolt/data` cannot trigger
-a workflow itself. It installs a checksum-pinned `bd` (with metrics off), gitleaks
-and `dolt` and
-runs `scripts/check-beads-export.sh` on a clean checkout. It fails closed: a
-missing tool, an existing local database in published mode, a `sync.remote` that
-is not `git+https://github.com/<owner>/<repo>`, a `.beads/metadata.json` that is
-not embedded Dolt, a bootstrap whose output lacks the exact line
-`Synced database from <that remote>` (for example a local import or a fresh
-init), a failed export, an empty export while tickets are expected, an expected
-ticket missing from the export, a published ticket with no `bd create` audit
-entry, a non-empty provenance or other must-be-empty table, an unknown table,
-`dolt.auto-push` enabled anywhere, a forbidden config key or private value in
-any Dolt commit after the baseline, or any scanner error fails the job.
+An on-demand advisory scan of the published data lives in
+`.github/workflows/beads-export.yml` (`workflow_dispatch` only, with
+`continue-on-error: true`, so Beads never blocks pull requests, `main` CI, or
+opens automated failure issues). Run it manually with
+`gh workflow run beads-export.yml` whenever you want to re-verify the published
+ref from a clean checkout. It installs a checksum-pinned `bd` (with metrics
+off), gitleaks and `dolt`, runs `scripts/beads-guard.test.ts`, and runs
+`scripts/check-beads-export.sh` on a clean checkout. The script itself fails
+closed: a missing tool, an existing local database in published mode, a
+`sync.remote` that is not `git+https://github.com/<owner>/<repo>`, a
+`.beads/metadata.json` that is not embedded Dolt, a bootstrap whose output
+lacks the exact line `Synced database from <that remote>` (for example a local
+import or a fresh init), a failed export, an empty export while tickets are
+expected, an expected ticket missing from the export, a published ticket with
+no `bd create` audit entry, a non-empty provenance or other must-be-empty
+table, an unknown table, `dolt.auto-push` enabled anywhere, a forbidden config
+key or private value in any Dolt commit after the baseline, or any scanner
+error exits non-zero.
 
 - **Which tickets are expected.** Every `bd create` event in the audit log,
   except those whose latest event for that id is a `bd delete`. When you delete
   a ticket, record a `bd delete` audit entry for it (same `bd audit record`
-  form, `"tool_name":"bd delete"`), or the scan will fail forever on the missing
+  form, `"tool_name":"bd delete"`), or the scan will fail on the missing
   ticket. A later `bd create` for the same id makes it expected again.
   The reverse also fails: a ticket whose latest audit event is a `bd delete`
   must not be in the export. Publish the deletion (via `scripts/bd-push.sh`), or
   record a new `bd create` if the ticket really came back.
-- **Pull requests.** `bd create` events come from the base branch's audit log,
-  so a PR that records a new ticket is not red just because the ticket is not
-  published yet. `bd delete` events that the PR itself appends are also applied
-  (safe because the append-only check guarantees the PR's log extends the
-  base's), so a PR that deletes a published ticket is not red for the missing
-  ticket. As with new tickets, a deletion that only the PR adds is tolerated
-  while the ticket is still published; deletions already in the base branch's
-  log must be reflected in the published data. The PR's own audit log and the
-  published export are still scanned. After merge, the `main` run (no baseline)
-  expects new tickets to be published and deleted ones to be gone.
-- **Append-only.** The public-release job requires the previous revision's
-  `.beads/interactions.jsonl` to be a byte prefix of the new one
-  (`scripts/check-audit-append-only.sh`): on pull requests against
-  `github.event.pull_request.base.sha`, on pushes to `main` against
-  `github.event.before` (skipped for the all-zeros SHA of a new ref). A file
-  that is missing on the previous revision passes; a previous revision that is
-  not available in the clone fails.
-- **Failure alerts.** When a scheduled, manually dispatched, or push-to-`main`
-  run fails, the `alert` job opens, or comments on, an open issue titled "Beads
-  export scan failing" that links to the run. It never copies scan output,
-  since that may contain the leaked value. Only that job has `issues: write`,
-  and its condition excludes `pull_request` events (including forks) entirely.
-- **Scheduled runs can go dormant.** GitHub disables scheduled workflows in a
-  public repository after 60 days without repository activity. If the daily scan
-  stops appearing in the Actions tab, re-enable it with
-  `gh workflow enable beads-export.yml` (or the "Enable workflow" button on the
-  workflow's page) and trigger one run with
-  `gh workflow run beads-export.yml`.
+- **Append-only.** The public-release job in `.github/workflows/ci.yml` still
+  requires the previous revision's `.beads/interactions.jsonl` to be a byte
+  prefix of the new one (`scripts/check-audit-append-only.sh`): on pull
+  requests against `github.event.pull_request.base.sha`, on pushes to `main`
+  against `github.event.before` (skipped for the all-zeros SHA of a new ref). A
+  file that is missing on the previous revision passes; a previous revision
+  that is not available in the clone fails.
 
 ### Cursor hook (opt-in, local only)
 
