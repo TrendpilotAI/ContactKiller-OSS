@@ -680,6 +680,22 @@ describe.skipIf(!hasDolt)("beads-guard.sh history (commits after a trusted base)
     });
   });
 
+  test("updating or closing an issue after the baseline does not trip the phone scanner in net.diff", () => {
+    withTempDir((dir) => {
+      const w = initWorkspace(dir, 1);
+      const id = bd(w, "list", "--all", "--json").stdout;
+      const issueId = (JSON.parse(id) as Array<{ id: string }>)[0]!.id;
+      const base = head(w);
+      expect(bd(w, "close", issueId, "--reason", "Completed").status).toBe(0);
+      const out = join(dir, "out");
+      mkdirSync(out);
+      expect(history(w, base, out).status).toBe(0);
+      const diff = join(out, "history/net.diff");
+      const scan = spawnSync("bun", [resolve(import.meta.dir, "check-public-release.ts"), "--scan-export", diff], { encoding: "utf8" });
+      expect(scan.status).toBe(0);
+    });
+  });
+
   test("a failing dolt diff fails the run instead of being ignored", () => {
     withTempDir((dir) => {
       const w = initWorkspace(dir, 0);

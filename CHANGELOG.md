@@ -22,6 +22,7 @@ The project intends to follow [Keep a Changelog](https://keepachangelog.com/en/1
 
 ### Changed
 
+- `Beads export scan` (`.github/workflows/beads-export.yml`) is now a non-blocking, manual-only (`workflow_dispatch`, `continue-on-error: true`) advisory workflow with its automated issue-alert job removed so Beads tracker drift never blocks PRs or turns `main` CI red. Public-release, append-only audit log, and secret checks in `.github/workflows/ci.yml` remain required.
 - CI cancels superseded runs only for pull requests, not for pushes to `main`.
 
 - The web prototype now persists to SurrealDB. Accounts and sessions use SurrealDB record access, tenant isolation is enforced by owner-scoped table permissions, and provider OAuth tokens are encrypted by the application before storage. Supabase was removed; a `/login` screen was added because the prototype previously relied on an externally established session.
