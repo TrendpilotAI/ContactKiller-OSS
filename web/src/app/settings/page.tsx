@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState, useRef, Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { FA_EMAIL_DOMAINS } from '@/lib/fa-detection'
 
 interface GoogleStatus {
@@ -48,6 +48,7 @@ function SettingsLoading() {
 }
 
 function SettingsContent() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const [googleStatus, setGoogleStatus] = useState<GoogleStatus | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -62,24 +63,32 @@ function SettingsContent() {
 
   // Check Google connection status on mount
   useEffect(() => {
-    checkGoogleStatus()
-  }, [googleConnected])
+    let cancelled = false
 
-  async function checkGoogleStatus() {
-    try {
-      const res = await fetch('/api/sync/google')
-      if (res.status === 401) {
-        window.location.assign('/login?next=/settings')
-        return
+    async function checkGoogleStatus() {
+      try {
+        const res = await fetch('/api/sync/google')
+        if (cancelled) return
+        if (res.status === 401) {
+          router.replace('/login?next=/settings')
+          return
+        }
+        if (res.ok) {
+          const data = await res.json()
+          if (!cancelled) {
+            setGoogleStatus(data)
+          }
+        }
+      } catch (err) {
+        console.error('Failed to check Google status:', err)
       }
-      if (res.ok) {
-        const data = await res.json()
-        setGoogleStatus(data)
-      }
-    } catch (err) {
-      console.error('Failed to check Google status:', err)
     }
-  }
+
+    void checkGoogleStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [googleConnected, router])
 
   async function handleGoogleSync() {
     setSyncing(true)

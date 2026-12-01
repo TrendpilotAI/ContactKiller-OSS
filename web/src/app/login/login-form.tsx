@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 interface LoginFormProps {
@@ -9,6 +10,7 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ next, signedIn, signupEnabled }: LoginFormProps) {
+  const router = useRouter()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -40,7 +42,8 @@ export function LoginForm({ next, signedIn, signupEnabled }: LoginFormProps) {
 
   const signOut = async () => {
     await fetch('/api/auth/signout', { method: 'POST' })
-    window.location.assign('/login')
+    router.replace('/login')
+    router.refresh()
   }
 
   if (signedIn) {
